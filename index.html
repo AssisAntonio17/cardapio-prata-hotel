@@ -47,6 +47,7 @@ section h2{margin:0;padding:22px 18px 12px;font-size:22px;font-weight:600}
 .hoje .item{border-color:#0002;padding:12px 16px}
 .hoje .item p{color:#4a3f00}
 .hoje .q button{border-color:var(--blue);color:var(--blue)}
+.tile img{width:100%;height:100%;object-fit:cover;border-radius:12px}.ph{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ph img{width:56px;height:46px;object-fit:cover;border-radius:8px}
 .sold{font-size:12px;font-weight:600;color:var(--red)}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));display:none;z-index:8;background:linear-gradient(transparent,var(--bg) 40%)}
 #bar button{display:flex;justify-content:space-between;width:100%;max-width:728px;margin:0 auto;background:var(--blue);color:#fff;border:0;border-radius:14px;padding:16px 20px;font-weight:600;box-shadow:0 6px 18px #0a2e9b66}
@@ -105,12 +106,12 @@ const total=()=>lines().reduce((s,l)=>s+l.q*l.p,0);
 function itemHTML(k,it,tile){
   const q=cart[k]||0;
   const ctl=it.off?`<span class="sold">Esgotado</span>`:q?`<div class="q"><button data-k="${k}" data-d="-1" aria-label="Remover um">−</button><span>${q}</span><button data-k="${k}" data-d="1" aria-label="Adicionar um">+</button></div>`:`<div class="q"><button class="add" data-k="${k}" data-d="1">Adicionar</button></div>`;
-  return `<div class="item ${it.off?"off":""}"><div><h3>${esc(it.n)}</h3>${it.d?`<p>(${esc(it.d)})</p>`:"<p></p>"}<span class="pr">${brl(it.p)}</span></div><div class="side">${tile?`<div class="tile">${esc(it.n.slice(0,1))}</div>`:""}${ctl}</div></div>`;
+  return `<div class="item ${it.off?"off":""}"><div><h3>${esc(it.n)}</h3>${it.d?`<p>(${esc(it.d)})</p>`:"<p></p>"}<span class="pr">${brl(it.p)}</span></div><div class="side">${tile||it.img?`<div class="tile">${(it._pv||it.img)?`<img src="${esc(it._pv||it.img)}" alt="" loading="lazy">`:esc(it.n.slice(0,1))}</div>`:""}${ctl}</div></div>`;
 }
 function render(){
   const cats=S.cats.map((c,i)=>({c,i})).filter(x=>x.c.items.length);
   const hasDay=S.day.length>0;
-  $("#app").innerHTML=`<div class="hero"><div class="band"><div class="logo">P</div><h1>PRATA</h1></div><div class="script" style="text-align:center">Restaurante</div></div>
+  $("#app").innerHTML=`<div class="hero">${S.logo?`<div class="band" style="padding:14px"><img src="${esc(S._pv||S.logo)}" alt="Prata Restaurante" style="max-width:100%;max-height:150px;object-fit:contain"></div>`:`<div class="band"><div class="logo">P</div><h1>PRATA</h1></div><div class="script" style="text-align:center">Restaurante</div>`}</div>
   <div class="info"><h2>Restaurante Prata Hotel</h2><p>${esc(S.notice)}</p></div>
   <nav id="nav">${hasDay?`<button data-go="hoje" class="on">Prato do dia</button>`:""}${cats.map((x,j)=>`<button data-go="c${x.i}" class="${!hasDay&&j==0?"on":""}">${esc(x.c.name)}</button>`).join("")}<button class="adm" data-view="admin">${view=="admin"?"Ver cardápio":"Admin"}</button></nav>
   <div id="body"></div>`;
@@ -157,18 +158,19 @@ function send(){
 
 /* ---------- ADMIN ---------- */
 function rowHTML(path,it){
-  return `<div class="row" data-p="${path}"><input data-f="n" value="${esc(it.n)}" placeholder="Nome" aria-label="Nome"><input class="d" data-f="d" value="${esc(it.d)}" placeholder="Descrição" aria-label="Descrição"><input data-f="p" inputmode="decimal" value="${it.p}" aria-label="Preço"><label><input type="checkbox" data-f="off" ${it.off?"checked":""} style="width:auto"> Esgotado</label><button class="del" data-del="${path}" aria-label="Excluir">✕</button></div>`;
+  return `<div class="row" data-p="${path}"><input data-f="n" value="${esc(it.n)}" placeholder="Nome" aria-label="Nome"><input class="d" data-f="d" value="${esc(it.d)}" placeholder="Descrição" aria-label="Descrição"><input data-f="p" inputmode="decimal" value="${it.p}" aria-label="Preço"><label><input type="checkbox" data-f="off" ${it.off?"checked":""} style="width:auto"> Esgotado</label><button class="del" data-del="${path}" aria-label="Excluir">✕</button><div class="ph">${(it._pv||it.img)?`<img src="${esc(it._pv||it.img)}" alt="">`:""}<label class="btn sm" style="margin:0">${it.img?"Trocar foto":"Adicionar foto"}<input type="file" accept="image/*" data-ph="${path}" hidden></label>${it.img?`<button class="btn sm sec" style="margin:0;width:auto" data-rmph="${path}">Remover foto</button>`:""}</div></div>`;
 }
 function adminHTML(){
   return `<div class="adm-box"><p class="note">Altere o que precisar e toque em <b>Salvar alterações</b>. Os clientes veem a nova versão na hora.</p>
   <h2>Prato do dia</h2>${S.day.map((it,i)=>rowHTML("d:"+i,it)).join("")||"<p>Nenhum prato do dia.</p>"}
   <button class="btn sm" data-add="d">+ Prato do dia</button>
   <h2>Cardápio</h2>${S.cats.map((c,ci)=>`<h3>${esc(c.name)}</h3>${c.items.map((it,j)=>rowHTML(`c:${ci}:${j}`,it)).join("")}<button class="btn sm" data-add="c:${ci}">+ Item em ${esc(c.name)}</button>`).join("")}
-  <h2>Geral</h2><label class="f">WhatsApp da cozinha (com DDI e DDD)<input id="wa" value="${esc(S.wa)}"></label>
+  <h2>Geral</h2><div class="ph">${S.logo?`<img src="${esc(S._pv||S.logo)}" alt="" style="width:90px;height:56px;object-fit:contain">`:""}<label class="btn sm" style="margin:0">${S.logo?"Trocar logo do topo":"Adicionar logo do topo"}<input type="file" accept="image/*" data-ph="logo" hidden></label>${S.logo?`<button class="btn sm sec" style="margin:0;width:auto" data-rmph="logo">Remover logo</button>`:""}</div><label class="f">WhatsApp da cozinha (com DDI e DDD)<input id="wa" value="${esc(S.wa)}"></label>
   <label class="f">Aviso no topo<textarea id="nt" rows="2">${esc(S.notice)}</textarea></label>
   <button class="btn" id="pub">Salvar alterações</button><div class="err" id="pm"></div><button class="btn sec" id="out">Sair da área da cozinha</button></div>`;
 }
 document.addEventListener("change",e=>{
+  if(e.target.dataset.ph){handlePhoto(e.target);return}
   const f=e.target.dataset.f,row=e.target.closest(".row");
   if(f&&row){const it=get(row.dataset.p);it[f]=f=="p"?parseFloat(String(e.target.value).replace(",","."))||0:f=="off"?e.target.checked:e.target.value;if(!it.off)delete it.off}
   if(e.target.id=="wa")S.wa=e.target.value.replace(/\D/g,"");
@@ -178,6 +180,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.add){const a=b.dataset.add.split(":"),it={n:"Novo prato",d:"",p:0};(a[0]=="d"?S.day:S.cats[a[1]].items).push(it);render()}
   if(b.dataset.del){const p=b.dataset.del.split(":");(p[0]=="d"?S.day:S.cats[p[1]].items).splice(p[0]=="d"?p[1]:p[2],1);render()}
+  if(b.dataset.rmph){const q=b.dataset.rmph;if(q=="logo"){delete S.logo;delete S._pv}else{const it=get(q);delete it.img;delete it._pv}keep()}
   if(b.id=="pub")publish();
   if(b.id=="out"){token=null;isAdmin=false;view="menu";render()}
 });
@@ -191,12 +194,25 @@ async function ckey(pw,salt){const m=await crypto.subtle.importKey("raw",te.enco
 async function lock(txt,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await ckey(pw,salt),te.encode(txt)));return b64(new Uint8Array([...salt,...iv,...ct]))}
 async function unlock(c,pw){const u=ub64(c);return td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(16,28)},await ckey(pw,u.slice(0,16)),u.slice(28)))}
 
+function keep(){const y=scrollY;render();scrollTo(0,y)}
+function shrink(file,max){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",0.8))};im.onerror=no;im.src=u})}
+async function handlePhoto(inp){
+  const f=inp.files[0];if(!f)return;const q=inp.dataset.ph,m=$("#pm");
+  m.textContent="Enviando foto…";
+  try{
+    const url=await shrink(f,700),name="fotos/"+Date.now()+".jpg";
+    const r=await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${name}`,{method:"PUT",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json"},body:JSON.stringify({message:"Adiciona foto",content:url.split(",")[1]})});
+    if(!r.ok)throw 0;
+    if(q=="logo"){S.logo=name;S._pv=url}else{const it=get(q);it.img=name;it._pv=url}
+    keep();$("#pm").textContent="Foto enviada. Toque em Salvar alterações para publicar.";
+  }catch(e){m.textContent="Não foi possível enviar a foto."}
+}
 async function publish(){
   const m=$("#pm");m.textContent="Salvando…";
   const api=`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.file}`,h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
   try{
     let sha;const g=await fetch(api,{headers:h});if(g.ok)sha=(await g.json()).sha;
-    const body={message:"Atualiza cardápio",content:btoa(unescape(encodeURIComponent(JSON.stringify(S,null,1)))),...(sha?{sha}:{})};
+    const body={message:"Atualiza cardápio",content:btoa(unescape(encodeURIComponent(JSON.stringify(S,(k,v)=>k=="_pv"?undefined:v,1)))),...(sha?{sha}:{})};
     const r=await fetch(api,{method:"PUT",headers:h,body:JSON.stringify(body)});
     m.textContent=r.ok?"Salvo! Os clientes veem a mudança em 1 a 2 minutos.":"Não foi possível salvar (erro "+r.status+").";
   }catch(e){m.textContent="Sem conexão. Tente de novo."}
