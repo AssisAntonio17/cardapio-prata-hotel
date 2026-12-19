@@ -112,7 +112,7 @@ function render(){
   const hasDay=S.day.length>0;
   $("#app").innerHTML=`<div class="hero"><div class="band"><div class="logo">P</div><h1>PRATA</h1></div><div class="script" style="text-align:center">Restaurante</div></div>
   <div class="info"><h2>Restaurante Prata Hotel</h2><p>${esc(S.notice)}</p></div>
-  <nav id="nav">${hasDay?`<button data-go="hoje" class="on">Prato do dia</button>`:""}${cats.map((x,j)=>`<button data-go="c${x.i}" class="${!hasDay&&j==0?"on":""}">${esc(x.c.name)}</button>`).join("")}${isAdmin?`<button class="adm" data-view="admin">${view=="admin"?"Ver cardápio":"Admin"}</button>`:""}</nav>
+  <nav id="nav">${hasDay?`<button data-go="hoje" class="on">Prato do dia</button>`:""}${cats.map((x,j)=>`<button data-go="c${x.i}" class="${!hasDay&&j==0?"on":""}">${esc(x.c.name)}</button>`).join("")}<button class="adm" data-view="admin">${view=="admin"?"Ver cardápio":"Admin"}</button></nav>
   <div id="body"></div>`;
   $("#body").innerHTML=view=="admin"?adminHTML():
    (hasDay?`<div class="hoje" id="hoje"><h2>Prato do dia</h2>${S.day.map((it,i)=>itemHTML("d:"+i,it,false)).join("")}</div>`:"")+
@@ -125,7 +125,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.dataset.d){const k=b.dataset.k;cart[k]=Math.max(0,(cart[k]||0)+ +b.dataset.d);render();if($("#dlg").open)sheet()}
   else if(b.dataset.go){document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x==b));document.getElementById(b.dataset.go)?.scrollIntoView({behavior:"smooth"})}
-  else if(b.dataset.view){view=view=="admin"?"menu":"admin";render()}
+  else if(b.dataset.view){toggleAdmin()}
 });
 $("#open").onclick=()=>{sheet();$("#dlg").showModal()};
 
@@ -160,13 +160,13 @@ function rowHTML(path,it){
   return `<div class="row" data-p="${path}"><input data-f="n" value="${esc(it.n)}" placeholder="Nome" aria-label="Nome"><input class="d" data-f="d" value="${esc(it.d)}" placeholder="Descrição" aria-label="Descrição"><input data-f="p" inputmode="decimal" value="${it.p}" aria-label="Preço"><label><input type="checkbox" data-f="off" ${it.off?"checked":""} style="width:auto"> Esgotado</label><button class="del" data-del="${path}" aria-label="Excluir">✕</button></div>`;
 }
 function adminHTML(){
-  return `<div class="adm-box"><p class="note">Altere o que precisar e toque em <b>Publicar alterações</b>. Os clientes veem a nova versão na hora.</p>
+  return `<div class="adm-box"><p class="note">Altere o que precisar e toque em <b>Salvar alterações</b>. Os clientes veem a nova versão na hora.</p>
   <h2>Prato do dia</h2>${S.day.map((it,i)=>rowHTML("d:"+i,it)).join("")||"<p>Nenhum prato do dia.</p>"}
   <button class="btn sm" data-add="d">+ Prato do dia</button>
   <h2>Cardápio</h2>${S.cats.map((c,ci)=>`<h3>${esc(c.name)}</h3>${c.items.map((it,j)=>rowHTML(`c:${ci}:${j}`,it)).join("")}<button class="btn sm" data-add="c:${ci}">+ Item em ${esc(c.name)}</button>`).join("")}
   <h2>Geral</h2><label class="f">WhatsApp da cozinha (com DDI e DDD)<input id="wa" value="${esc(S.wa)}"></label>
   <label class="f">Aviso no topo<textarea id="nt" rows="2">${esc(S.notice)}</textarea></label>
-  <button class="btn" id="pub">Publicar alterações</button><div class="err" id="pm"></div></div>`;
+  <button class="btn" id="pub">Salvar alterações</button><div class="err" id="pm"></div><button class="btn sec" id="out">Sair da área da cozinha</button></div>`;
 }
 document.addEventListener("change",e=>{
   const f=e.target.dataset.f,row=e.target.closest(".row");
@@ -179,16 +179,51 @@ document.addEventListener("click",e=>{
   if(b.dataset.add){const a=b.dataset.add.split(":"),it={n:"Novo prato",d:"",p:0};(a[0]=="d"?S.day:S.cats[a[1]].items).push(it);render()}
   if(b.dataset.del){const p=b.dataset.del.split(":");(p[0]=="d"?S.day:S.cats[p[1]].items).splice(p[0]=="d"?p[1]:p[2],1);render()}
   if(b.id=="pub")publish();
+  if(b.id=="out"){token=null;isAdmin=false;view="menu";render()}
 });
+// ===== CONFIGURAÇÃO DO GITHUB =====
+const GH={owner:"AssisAntonio17",repo:"cardapio-prata-hotel",file:"menu.json",enc:"COLE_AQUI"};
+// ==================================
+let token=null;
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=u=>btoa(String.fromCharCode(...u)),ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function ckey(pw,salt){const m=await crypto.subtle.importKey("raw",te.encode(pw),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:200000,hash:"SHA-256"},m,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function lock(txt,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await ckey(pw,salt),te.encode(txt)));return b64(new Uint8Array([...salt,...iv,...ct]))}
+async function unlock(c,pw){const u=ub64(c);return td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(16,28)},await ckey(pw,u.slice(0,16)),u.slice(28)))}
+
 async function publish(){
-  const m=$("#pm");if(!art){m.textContent="Publicação indisponível para este acesso.";return}
-  m.textContent="Publicando…";
-  const json=JSON.stringify(S).replace(/</g,"\\u003c");
-  const html=SRC.replace(/(<script id="state" type="application\/json">)[\s\S]*?(<\/script>)/,(_,a,z)=>a+json+z);
-  try{await art.publish(html)}catch(err){m.textContent="Não foi possível publicar: "+(err.message||err.code||"erro")}
+  const m=$("#pm");m.textContent="Salvando…";
+  const api=`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.file}`,h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
+  try{
+    let sha;const g=await fetch(api,{headers:h});if(g.ok)sha=(await g.json()).sha;
+    const body={message:"Atualiza cardápio",content:btoa(unescape(encodeURIComponent(JSON.stringify(S,null,1)))),...(sha?{sha}:{})};
+    const r=await fetch(api,{method:"PUT",headers:h,body:JSON.stringify(body)});
+    m.textContent=r.ok?"Salvo! Os clientes veem a mudança em 1 a 2 minutos.":"Não foi possível salvar (erro "+r.status+").";
+  }catch(e){m.textContent="Sem conexão. Tente de novo."}
 }
-render();
-(async()=>{try{const u=await claude.use("user");isAdmin=!!(u&&(await u.canEdit()));art=await claude.use("artifact");if(isAdmin)render()}catch(e){}})();
+function toggleAdmin(){
+  if(view=="admin"){view="menu";render();return}
+  if(isAdmin){view="admin";render();return}
+  loginSheet();
+}
+function loginSheet(){
+  const ok=!GH.enc.startsWith("COLE");
+  $("#sheet").innerHTML=`<h2>Área da cozinha</h2>`+(ok?`<label class="f">Senha<input id="lp" type="password" inputmode="numeric" autocomplete="current-password"></label><div class="err" id="lm"></div><button class="btn" id="lg">Entrar</button>`:`<p>A senha ainda não foi configurada. Abra o endereço do cardápio com <b>?setup</b> no final e siga as instruções.</p>`)+`<button class="btn sec" id="lc">Fechar</button>`;
+  $("#dlg").showModal();$("#lc").onclick=()=>$("#dlg").close();
+  if(ok){const go=async()=>{$("#lm").textContent="";try{token=await unlock(GH.enc,$("#lp").value);isAdmin=true;view="admin";$("#dlg").close();render()}catch(e){$("#lm").textContent="Senha incorreta."}};$("#lg").onclick=go;$("#lp").onkeydown=e=>{if(e.key=="Enter")go()};$("#lp").focus()}
+}
+async function loadRemote(){
+  try{const r=await fetch(GH.file+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const d=await r.json();Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,d);if(view!="admin")render()}catch(e){}
+}
+function setupUI(){
+  $("#app").innerHTML=`<div class="adm-box"><h2>Configurar a senha da cozinha</h2><p class="note">Esta página só prepara o código secreto. Nada sai do seu aparelho.</p>
+  <label class="f">Token do GitHub (começa com github_pat_)<input id="st" autocomplete="off"></label>
+  <label class="f">Senha que a cozinha vai usar<input id="sp" autocomplete="off"></label>
+  <button class="btn" id="sg">Gerar código</button>
+  <label class="f">Código gerado (copie tudo)<textarea id="so" rows="6" readonly></textarea></label></div>`;
+  $("#sg").onclick=async()=>{const t=$("#st").value.trim(),p=$("#sp").value;if(!t||!p){$("#so").value="Preencha o token e a senha.";return}$("#so").value=await lock(t,p)};
+}
+if(location.search.includes("setup"))setupUI();else{render();loadRemote()}
 </script>
 </body>
 </html>
